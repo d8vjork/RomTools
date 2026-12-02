@@ -1,0 +1,27 @@
+name: Release announcement
+
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: read
+
+jobs:
+  announce:
+    name: Announce on Telegram
+    if: >-
+      ${{ !github.event.release.prerelease &&
+          !contains(github.event.release.tag_name, '-') &&
+          contains(github.event.release.assets.*.name, 'RomTools.dmg') }}
+    uses: Pepebits/release-announce/.github/workflows/announce.yml@995de24932883caf9ea520d1d9c51f1737ac4e7b # v1
+    with:
+      tag: ${{ github.event.release.tag_name }}
+      notes_source: tag
+      banner_url: https://opensoutheners.com/gh_card/{repo}
+      buttons: >-
+        [{"text": "Download for macOS", "url": "{repo_url}/releases/download/{tag}/RomTools.dmg"},
+         {"text": "Release notes", "url": "{repo_url}/releases/tag/{tag}"}]
+    secrets:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}

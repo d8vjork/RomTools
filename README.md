@@ -37,3 +37,7 @@ For Developer ID distribution, configure a GitHub Actions environment named `rel
 | Variable | `APPLE_NOTARY_ISSUER_ID` | App Store Connect issuer ID |
 
 Run the workflow manually from the default branch with **notarize** enabled. Download `RomTools-notarized-universal` after Apple accepts the DMG and the workflow staples and validates its ticket. Review the license and corresponding source requirements before publishing a release. [Apple distribution documentation](https://developer.apple.com/documentation/security/notarizing-macos-software-before-distribution/) · [GitHub Actions environments](https://docs.github.com/en/actions/how-tos/deploy/configure-and-manage-deployments/manage-environments)
+
+## Release announcements
+
+Use an annotated `vX.Y.Z` tag with a summary and notes for the Telegram post. Attach the notarized `RomTools.dmg` to the draft GitHub release before publishing it. The [announcement workflow](.github/workflows/release.yml) uses the OpenSoutheners social card and posts download and release-note links for stable releases with the DMG attached. Prereleases are skipped.
