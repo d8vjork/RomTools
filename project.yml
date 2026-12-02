@@ -1,0 +1,33 @@
+name: RomTools
+options:
+  deploymentTarget:
+    macOS: '13.0'
+packages:
+  RomToolsCore:
+    path: .
+settings:
+  base:
+    SWIFT_VERSION: '6.0'
+    SWIFT_INCLUDE_PATHS: ['$(inherited)', '$(SRCROOT)/Native/include']
+    LIBRARY_SEARCH_PATHS: ['$(inherited)', '$(SRCROOT)/.build/rom-properties/bin']
+    CURRENT_PROJECT_VERSION: '1'
+    MARKETING_VERSION: '0.1.0'
+targets:
+  RomTools:
+    type: application
+    platform: macOS
+    sources: [App, Mac]
+    dependencies:
+      - package: RomToolsCore
+      - framework: .build/rom-properties/bin/libRomToolsParser.dylib
+        embed: true
+        codeSign: true
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.d8vjork.RomTools
+        LD_RUNPATH_SEARCH_PATHS: ['$(inherited)', '@executable_path/../Frameworks']
+    info:
+      path: Generated/RomTools-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
