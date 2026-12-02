@@ -10,15 +10,17 @@ final class ThumbnailProvider: QLThumbnailProvider {
             let size = request.maximumSize
             let label = request.fileURL.pathExtension.uppercased()
             let reply = QLThumbnailReply(contextSize: size, drawing: { context in
-                let canvas = CGRect(origin: .zero, size: size)
+                // Quick Look scales the bitmap for Retina. Draw in its actual user-space bounds.
+                let canvas = context.convertToUserSpace(CGRect(x: 0, y: 0,
+                    width: CGFloat(context.width), height: CGFloat(context.height)))
                 if let icon,
                    let source = CGImageSourceCreateWithData(icon as CFData, nil),
                    let image = CGImageSourceCreateImageAtIndex(source, 0, nil) {
-                    let scale = min(size.width / CGFloat(image.width), size.height / CGFloat(image.height))
+                    let scale = min(canvas.width / CGFloat(image.width), canvas.height / CGFloat(image.height))
                     let width = CGFloat(image.width) * scale
                     let height = CGFloat(image.height) * scale
                     context.interpolationQuality = .none
-                    context.draw(image, in: CGRect(x: (size.width - width) / 2, y: (size.height - height) / 2,
+                    context.draw(image, in: CGRect(x: canvas.midX - width / 2, y: canvas.midY - height / 2,
                         width: width, height: height))
                 } else {
                     Self.drawFormatLabel(label, in: canvas, context: context)
