@@ -10,6 +10,8 @@ Plan for one universal app with `arm64` and `x86_64` slices in the app, embedded
 
 ## 1. Prove the parser builds on macOS
 
+The inspector and Quick Look extensions use the native C bridge. The initial fixture suite covers all six planned extensions, and the bridge returned the same metadata as `rpcli` on those fixtures. The pinned upstream parser requires at least `0x2020` bytes to open a `.3dsx`; validate smaller valid homebrew files before release.
+
 Pin an upstream revision and build the minimal `rpcli` and parser targets with CMake on Apple Silicon. Keep Windows and Linux shell integrations out of the macOS build. Capture any required portability patches and offer suitable fixes upstream. Use `rpcli` JSON and image extraction in development to establish expected results on synthetic headers and redistributable homebrew samples. Confirm how the tool reports unsupported files and parse failures. [Upstream build guide](https://github.com/GerbilSoft/rom-properties/blob/master/doc/COMPILING.md) · [rpcli source](https://github.com/GerbilSoft/rom-properties/blob/master/src/rpcli/rpcli.cpp)
 
 Publish RomTools as open source under a GPL-compatible license. Choose the exact license after reviewing the selected upstream targets and linked components. Upstream declares GPLv2 and identifies optional dependencies that can change the applicable GPL version. Record build flags, notices, the upstream revision, and how each release will provide corresponding source. [Upstream license notes](https://github.com/GerbilSoft/rom-properties#license)

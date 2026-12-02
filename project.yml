@@ -12,6 +12,18 @@ settings:
     LIBRARY_SEARCH_PATHS: ['$(inherited)', '$(SRCROOT)/.build/rom-properties/bin']
     CURRENT_PROJECT_VERSION: '1'
     MARKETING_VERSION: '0.1.0'
+targetTemplates:
+  QuickLookExtension:
+    type: app-extension
+    platform: macOS
+    dependencies:
+      - package: RomToolsCore
+      - framework: .build/rom-properties/bin/libRomToolsParser.dylib
+        embed: false
+    settings:
+      base:
+        APPLICATION_EXTENSION_API_ONLY: YES
+        LD_RUNPATH_SEARCH_PATHS: ['$(inherited)', '@loader_path/../../../../Frameworks']
 targets:
   RomTools:
     type: application
@@ -22,6 +34,8 @@ targets:
       - framework: .build/rom-properties/bin/libRomToolsParser.dylib
         embed: true
         codeSign: true
+      - target: RomToolsPreview
+      - target: RomToolsThumbnail
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.d8vjork.RomTools
@@ -31,3 +45,82 @@ targets:
       properties:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Game ROM or Homebrew
+            CFBundleTypeRole: Viewer
+            LSHandlerRank: Alternate
+            LSItemContentTypes: &romTypes
+              - com.d8vjork.romtools.nes
+              - com.d8vjork.romtools.gba
+              - com.d8vjork.romtools.nds
+              - com.d8vjork.romtools.3ds
+              - com.d8vjork.romtools.3dsx
+              - com.d8vjork.romtools.smdh
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: com.d8vjork.romtools.nes
+            UTTypeDescription: Nintendo Entertainment System ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [nes] }
+          - UTTypeIdentifier: com.d8vjork.romtools.gba
+            UTTypeDescription: Game Boy Advance ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [gba] }
+          - UTTypeIdentifier: com.d8vjork.romtools.nds
+            UTTypeDescription: Nintendo DS ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [nds] }
+          - UTTypeIdentifier: com.d8vjork.romtools.3ds
+            UTTypeDescription: Nintendo 3DS ROM
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: ['3ds'] }
+          - UTTypeIdentifier: com.d8vjork.romtools.3dsx
+            UTTypeDescription: Nintendo 3DS Homebrew
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: ['3dsx'] }
+          - UTTypeIdentifier: com.d8vjork.romtools.smdh
+            UTTypeDescription: Nintendo 3DS Icon and Metadata
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [smdh] }
+  RomToolsPreview:
+    templates: [QuickLookExtension]
+    sources: [Extensions/Preview, Mac]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.d8vjork.RomTools.Preview
+    entitlements:
+      path: Generated/RomToolsPreview.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+    info:
+      path: Generated/RomToolsPreview-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.preview
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).PreviewViewController
+          NSExtensionAttributes:
+            QLSupportedContentTypes: *romTypes
+  RomToolsThumbnail:
+    templates: [QuickLookExtension]
+    sources: [Extensions/Thumbnail, Mac/NativeROMInspector.swift]
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.d8vjork.RomTools.Thumbnail
+    entitlements:
+      path: Generated/RomToolsThumbnail.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.files.user-selected.read-only: true
+    info:
+      path: Generated/RomToolsThumbnail-Info.plist
+      properties:
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.quicklook.thumbnail
+          NSExtensionPrincipalClass: $(PRODUCT_MODULE_NAME).ThumbnailProvider
+          NSExtensionAttributes:
+            QLSupportedContentTypes: *romTypes
+            QLThumbnailMinimumDimension: 0
