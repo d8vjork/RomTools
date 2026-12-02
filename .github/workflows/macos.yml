@@ -1,0 +1,92 @@
+name: macOS bundle
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      notarize:
+        description: Sign and notarize the DMG with the release credentials
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_26.6.app/Contents/Developer
+  HOMEBREW_NO_AUTO_UPDATE: '1'
+
+jobs:
+  build:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - name: Require the default branch for notarization
+        if: ${{ inputs.notarize && github.ref != format('refs/heads/{0}', github.event.repository.default_branch) }}
+        run: |
+          echo 'Run notarization from the default branch.' >&2
+          exit 1
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Build and verify the universal app
+        run: bash Scripts/bundle-app.sh
+      - name: Package development DMG
+        if: ${{ !inputs.notarize }}
+        run: bash Scripts/package-dmg.sh .build/bundle/Build/Products/Release/RomTools.app .build/bundle/RomTools-development.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ !inputs.notarize }}
+        with:
+          name: RomTools-development-universal
+          path: .build/bundle/RomTools-development.dmg
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+      - name: Archive the app for the signing job
+        if: ${{ inputs.notarize }}
+        run: ditto -c -k --keepParent .build/bundle/Build/Products/Release/RomTools.app .build/bundle/RomTools.zip
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        if: ${{ inputs.notarize }}
+        with:
+          name: RomTools-app-for-signing
+          path: .build/bundle/RomTools.zip
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
+          retention-days: 1
+
+  notarize:
+    if: ${{ inputs.notarize && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}
+    needs: build
+    runs-on: macos-26
+    environment: release
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: RomTools-app-for-signing
+          path: .build/release
+      - name: Sign, notarize, and staple the DMG
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          ditto -x -k .build/release/RomTools.zip .build/release
+          bash Scripts/notarize-dmg.sh .build/release/RomTools.app .build/release/RomTools.dmg
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          name: RomTools-notarized-universal
+          path: .build/release/RomTools.dmg
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
