@@ -1,0 +1,63 @@
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -15,3 +15,7 @@
+ UNSET(RP_VERSION_FILE)
+ PROJECT(rom-properties VERSION ${RP_VERSION})
++# Select the CPU source files for the requested macOS slice when cross-building.
++IF(APPLE AND CMAKE_OSX_ARCHITECTURES MATCHES "^(arm64|x86_64)$")
++	SET(CMAKE_SYSTEM_PROCESSOR "${CMAKE_OSX_ARCHITECTURES}")
++ENDIF()
+ IF(CMAKE_PROJECT_VERSION_PATCH)
+--- a/src/librpfile/FileSystem_badfs.cpp
++++ b/src/librpfile/FileSystem_badfs.cpp
+@@ -8,6 +8,7 @@
+  ***************************************************************************/
+ 
+ #include "FileSystem.hpp"
++#include "common.h"
+ 
+ // C includes (C++ namespace)
+ #include <cassert>
+--- a/src/librpbase/TextOut_json.cpp
++++ b/src/librpbase/TextOut_json.cpp
+@@ -102,5 +102,5 @@
+ 					RomFields::TimeString_t time_string;
+ 					memcpy(time_string.str, jt.data(), 8);
+-					row_array.PushBack(time_string.time, allocator);
++					row_array.PushBack(static_cast<int64_t>(time_string.time), allocator);
+ 				} else {
+ 					// Not a timestamp column. Use the string as-is.
+--- a/src/libromdata/Console/WiiUPackage.cpp
++++ b/src/libromdata/Console/WiiUPackage.cpp
+@@ -769,5 +769,5 @@
+ 	// decrypt anything else.
+ 
+-#if ENABLE_DECRYPTION
++#ifdef ENABLE_DECRYPTION
+ 	// Decrypt the title key.
+ 	int ret = d->ticket->decryptTitleKey(d->title_key, sizeof(d->title_key));
+--- a/src/libromdata/Handheld/FlipnoteStudio.cpp
++++ b/src/libromdata/Handheld/FlipnoteStudio.cpp
+@@ -13,5 +13,6 @@
+ #include "../Console/gcn_card.h"	// for GC_UNIX_TIME_DIFF
+ 
+ // Other rom-properties libraries
++#include "librpbase/config.librpbase.h"
+ #include "librpbase/img/RpJpeg.hpp"
+ #include "librpfile/MemFile.hpp"
+@@ -184,5 +185,6 @@
+ 		}
+ 
+ 		case AnimType::KWZ: {
++#ifdef HAVE_JPEG
+ 			// Find the thumbnail preview chunk. ('KTN')
+ 			if (!file || !file->isOpen()) {
+@@ -227,5 +229,8 @@
+ 				return img;
+ 			}
+ 			break;
++#else
++			return img;
++#endif
+ 		}
+ 	}

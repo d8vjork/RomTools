@@ -1,0 +1,5 @@
+/.build/
+/RomTools.xcodeproj/
+/.swiftpm/
+/Generated/
+.DS_Store

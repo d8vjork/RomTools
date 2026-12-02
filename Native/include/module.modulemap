@@ -1,0 +1,4 @@
+module RomToolsParser {
+    header "RomToolsParser.h"
+    export *
+}
