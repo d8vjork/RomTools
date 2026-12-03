@@ -27,3 +27,9 @@ The [macOS bundle workflow](.github/workflows/macos.yml) builds and tests a univ
 ## Release announcements
 
 Use an annotated `vX.Y.Z` tag with a summary and notes for the Telegram post. Attach the notarized `RomTools.dmg` to the draft GitHub release before publishing it. The [announcement workflow](.github/workflows/release.yml) uses the OpenSoutheners social card and posts download and release-note links for stable releases with the DMG attached. Prereleases are skipped.
+
+## License
+
+RomTools is licensed under the GNU General Public License, version 2 or later (`GPL-2.0-or-later`). See [LICENSE](LICENSE).
+
+RomTools links against ROM Properties. The [build script](Scripts/build-rom-properties.sh) pins the upstream source revision and applies the [macOS patches](Scripts/rom-properties-macos.patch). The upstream project documents its bundled components and their individual licenses. [ROM Properties license notices](https://github.com/GerbilSoft/rom-properties/blob/fd64c79879b26b7ac441d7c07f6400468fedd7c3/README.md#license)
