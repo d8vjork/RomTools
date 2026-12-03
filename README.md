@@ -26,7 +26,7 @@ The [macOS bundle workflow](.github/workflows/macos.yml) builds and tests a univ
 
 ## Release announcements
 
-Use an annotated `vX.Y.Z` tag with a summary and notes for the Telegram post. Attach the notarized `RomTools.dmg` to the draft GitHub release before publishing it. The [announcement workflow](.github/workflows/release.yml) uses the OpenSoutheners social card and posts download and release-note links for stable releases with the DMG attached. Prereleases are skipped.
+The [release workflow](.github/workflows/release.yml) builds stable `vX.Y.Z` tags and takes release notes from the matching [changelog](CHANGELOG.md) entry. It attaches the corresponding source and publishes once a notarized `RomTools.dmg` is available. The Telegram announcement uses the OpenSoutheners social card and links to the DMG and release notes.
 
 ## License
 

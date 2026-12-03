@@ -2,6 +2,13 @@ name: macOS bundle
 
 on:
   pull_request:
+  workflow_call:
+    inputs:
+      release_bundle:
+        type: boolean
+        default: false
+      version:
+        type: string
   push:
     branches: [main]
   workflow_dispatch:
@@ -34,12 +41,14 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
       - name: Build and verify the universal app
+        env:
+          ROMTOOLS_MARKETING_VERSION: ${{ inputs.version }}
         run: bash Scripts/bundle-app.sh
       - name: Package development DMG
-        if: ${{ !inputs.notarize }}
+        if: ${{ !inputs.notarize && !inputs.release_bundle }}
         run: bash Scripts/package-dmg.sh .build/bundle/Build/Products/Release/RomTools.app .build/bundle/RomTools-development.dmg
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ !inputs.notarize }}
+        if: ${{ !inputs.notarize && !inputs.release_bundle }}
         with:
           name: RomTools-development-universal
           path: .build/bundle/RomTools-development.dmg
@@ -47,17 +56,28 @@ jobs:
           include-hidden-files: true
           compression-level: 0
       - name: Archive the app for the signing job
-        if: ${{ inputs.notarize }}
+        if: ${{ inputs.notarize || inputs.release_bundle }}
         run: ditto -c -k --keepParent .build/bundle/Build/Products/Release/RomTools.app .build/bundle/RomTools.zip
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: ${{ inputs.notarize }}
+        if: ${{ inputs.notarize || inputs.release_bundle }}
         with:
           name: RomTools-app-for-signing
           path: .build/bundle/RomTools.zip
           if-no-files-found: error
           include-hidden-files: true
           compression-level: 0
-          retention-days: 1
+          retention-days: 7
+      - name: Package corresponding source
+        if: ${{ inputs.release_bundle }}
+        run: bash Scripts/build-rom-properties.sh source-archive
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: ${{ inputs.release_bundle }}
+        with:
+          name: RomTools-corresponding-source
+          path: .build/bundle/RomTools-source.tar.gz
+          if-no-files-found: error
+          include-hidden-files: true
+          compression-level: 0
 
   notarize:
     if: ${{ inputs.notarize && github.ref == format('refs/heads/{0}', github.event.repository.default_branch) }}

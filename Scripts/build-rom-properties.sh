@@ -6,13 +6,16 @@ revision=fd64c79879b26b7ac441d7c07f6400468fedd7c3
 checksum=1b62bd4a1c62e8340c231f4b8f0b6a04803a145d692773012dd0b99ecca40780
 cache="$root/.build/rom-properties/$revision"
 source_dir="$cache/source"
+if [[ -f "$root/vendor/rom-properties/CMakeLists.txt" ]]; then
+    source_dir="$root/vendor/rom-properties"
+fi
 output_dir="$root/.build/rom-properties/bin"
 minimum_macos=13.0
 architecture=${1:-$(uname -m)}
 
 case "$architecture" in
-    arm64|x86_64|universal) ;;
-    *) printf 'Expected arm64, x86_64, or universal.\n' >&2; exit 2 ;;
+    arm64|x86_64|universal|source-archive) ;;
+    *) printf 'Expected arm64, x86_64, universal, or source-archive.\n' >&2; exit 2 ;;
 esac
 
 mkdir -p "$cache"
@@ -27,6 +30,17 @@ if [[ ! -d "$source_dir" ]]; then
     tar -xzf "$staging/source.tar.gz" --strip-components=1 -C "$staging/source"
     patch --directory "$staging/source" --strip=1 < "$root/Scripts/rom-properties-macos.patch"
     mv "$staging/source" "$source_dir"
+fi
+
+if [[ "$architecture" == source-archive ]]; then
+    archive_dir=$(mktemp -d "${TMPDIR:-/tmp}/romtools-source.XXXXXX")
+    trap 'rm -rf "$archive_dir" ${staging:+"$staging"}' EXIT
+    git -C "$root" archive --prefix=RomTools/ HEAD | tar -xf - -C "$archive_dir"
+    mkdir -p "$archive_dir/RomTools/vendor"
+    cp -R "$source_dir" "$archive_dir/RomTools/vendor/rom-properties"
+    mkdir -p "$root/.build/bundle"
+    tar -czf "$root/.build/bundle/RomTools-source.tar.gz" -C "$archive_dir" RomTools
+    exit
 fi
 
 build_slice() {

@@ -7,10 +7,14 @@ Scripts/build-rom-properties.sh universal
 ROMTOOLS_TEST_PARSER="$PWD/.build/rom-properties/bin/rpcli" swift test --scratch-path .build/bundle-tests
 xcodegen generate
 
-xcodebuild -project RomTools.xcodeproj -scheme RomTools -configuration Release \
+set -- -project RomTools.xcodeproj -scheme RomTools -configuration Release \
     -destination 'generic/platform=macOS' -derivedDataPath .build/bundle \
     'ARCHS=arm64 x86_64' ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- \
-    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO build
+    CODE_SIGN_INJECT_BASE_ENTITLEMENTS=NO
+if [[ -n ${ROMTOOLS_MARKETING_VERSION:-} ]]; then
+    set -- "$@" "MARKETING_VERSION=$ROMTOOLS_MARKETING_VERSION"
+fi
+xcodebuild "$@" build
 
 app=.build/bundle/Build/Products/Release/RomTools.app
 verify_universal() {

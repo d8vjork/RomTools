@@ -1,6 +1,9 @@
-name: Release announcement
+name: Release
 
 on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+'
   release:
     types: [published]
 
@@ -8,16 +11,110 @@ permissions:
   contents: read
 
 jobs:
+  notes:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      release-notes: ${{ steps.changelog.outputs.release-notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Determine version
+        id: version
+        env:
+          TAG: ${{ github.ref_name }}
+        run: echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+      - name: Extract CHANGELOG notes
+        id: changelog
+        uses: release-flow/keep-a-changelog-action@26bdceef66116579a12f19fdb749a3a83be431fb # v3.2.0
+        with:
+          command: query
+          version: ${{ steps.version.outputs.version }}
+
+  bundle:
+    needs: notes
+    uses: ./.github/workflows/macos.yml
+    with:
+      release_bundle: true
+      version: ${{ needs.notes.outputs.version }}
+
+  publish:
+    needs: [notes, bundle]
+    runs-on: macos-26
+    timeout-minutes: 35
+    environment: release
+    permissions:
+      contents: write
+    concurrency: release-${{ github.ref }}
+    outputs:
+      published: ${{ steps.release.outputs.published }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: RomTools-app-for-signing
+          path: .build/release
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: RomTools-corresponding-source
+          path: .build/release
+      - name: Sign, notarize, and staple the DMG
+        env:
+          APPLE_CERTIFICATE_P12_BASE64: ${{ secrets.APPLE_CERTIFICATE_P12_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_NOTARY_KEY_BASE64: ${{ secrets.APPLE_NOTARY_KEY_BASE64 }}
+          APPLE_NOTARY_KEY_ID: ${{ vars.APPLE_NOTARY_KEY_ID }}
+          APPLE_NOTARY_ISSUER_ID: ${{ vars.APPLE_NOTARY_ISSUER_ID }}
+        run: |
+          if [[ -z "$APPLE_CERTIFICATE_P12_BASE64" ]]; then
+            echo '::notice::Developer ID signing is unavailable in CI. The release will remain a draft for local signing.'
+            exit 0
+          fi
+          ditto -x -k .build/release/RomTools.zip .build/release
+          bash Scripts/notarize-dmg.sh .build/release/RomTools.app .build/release/RomTools.dmg
+      - name: Attach assets and publish when notarized
+        id: release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          RELEASE_NOTES: ${{ needs.notes.outputs.release-notes }}
+        run: |
+          if [[ -z "$RELEASE_NOTES" ]]; then
+            echo '::error::The changelog entry returned no release notes.'
+            exit 1
+          fi
+          if draft=$(gh release view "$TAG" --json isDraft --jq .isDraft 2>/dev/null); then
+            if [[ "$draft" != true ]]; then
+              echo 'Release is already published.'
+              exit 0
+            fi
+          else
+            gh release create "$TAG" --draft --verify-tag --title "RomTools ${TAG#v}" --notes "$RELEASE_NOTES"
+          fi
+          gh release upload "$TAG" .build/release/RomTools-source.tar.gz --clobber
+          if [[ -f .build/release/RomTools.dmg ]]; then
+            gh release upload "$TAG" .build/release/RomTools.dmg --clobber
+            gh release edit "$TAG" --draft=false
+            echo 'published=true' >> "$GITHUB_OUTPUT"
+          fi
+
   announce:
     name: Announce on Telegram
+    needs: publish
     if: >-
-      ${{ !github.event.release.prerelease &&
-          !contains(github.event.release.tag_name, '-') &&
-          contains(github.event.release.assets.*.name, 'RomTools.dmg') }}
+      ${{ always() && (needs.publish.outputs.published == 'true' ||
+          (github.event_name == 'release' && !github.event.release.prerelease &&
+           !contains(github.event.release.tag_name, '-') &&
+           contains(github.event.release.assets.*.name, 'RomTools.dmg'))) }}
     uses: Pepebits/release-announce/.github/workflows/announce.yml@6cc37df053991768501f24cb215bca7a85805437 # v1
     with:
-      tag: ${{ github.event.release.tag_name }}
-      notes_source: tag
+      tag: ${{ github.event.release.tag_name || github.ref_name }}
+      notes_source: changelog
       banner_url: https://opensoutheners.com/gh_card/{repo}
       buttons: >-
         [{"text": "Download for macOS", "url": "{repo_url}/releases/download/{tag}/RomTools.dmg"},
